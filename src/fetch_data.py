@@ -10,14 +10,15 @@ NOTES_ON_API_ACCESS.md), and a missing field here shouldn't crash the whole
 pipeline.
 """
 
-import time
+import os
+from dataclasses import dataclass
 from typing import Optional
 
 import pandas as pd
-import requests
+
+from . import genres
 
 TOP_ARTIST_TIME_RANGES = ("short_term", "medium_term", "long_term")
-LASTFM_API_URL = "https://ws.audioscrobbler.com/2.0/"
 
 
 def _first_artist_name(track: dict) -> str:
@@ -118,10 +119,12 @@ def get_saved_tracks(sp, max_tracks: Optional[int] = None) -> pd.DataFrame:
                 }
             )
         offset += limit
-        if max_tracks is not None and offset >= max_tracks:
+        if max_tracks is not None and len(rows) >= max_tracks:
             break
         if page.get("next") is None:
             break
+    if max_tracks is not None:
+        rows = rows[:max_tracks]          # pages come in 50s; don't return more than asked for
     return pd.DataFrame(rows)
 
 
@@ -149,101 +152,87 @@ def get_playlists(sp, limit: int = 50) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def _lastfm_top_genre(artist_name: str, api_key: str, timeout: int = 5) -> Optional[str]:
-    """Look up an artist's top user-generated tag on Last.fm and return it
-    as a lowercase genre string, or None if nothing usable comes back.
+@dataclass
+class GenreOptions:
+    """Where to look for genres Spotify won't provide (see src/genres.py). Defaults read the environment:
+    GENRE_LOOKUP_CONTACT (needed by MusicBrainz), DISCOGS_TOKEN, LASTFM_API_KEY, GENRE_SOURCES."""
 
-    Last.fm's API is free for individual/non-commercial use (no business
-    registration or MAU minimum, unlike Spotify's Extended Quota Mode) -
-    see README.md for how to get a key.
-    """
-    params = {
-        "method": "artist.gettoptags",
-        "artist": artist_name,
-        "api_key": api_key,
-        "format": "json",
-    }
-    try:
-        resp = requests.get(LASTFM_API_URL, params=params, timeout=timeout)
-        resp.raise_for_status()
-        data = resp.json()
-    except Exception:  # noqa: BLE001 - a single failed lookup shouldn't stop the rest
-        return None
+    sources: tuple = ("musicbrainz", "wikidata", "discogs", "lastfm")
+    contact: Optional[str] = None
+    discogs_token: Optional[str] = None
+    lastfm_key: Optional[str] = None
+    cache_path: Optional[str] = "data/genre_cache.json"
 
-    tags = (data.get("toptags") or {}).get("tag") or []
-    if not tags:
-        return None
-    top_tag = tags[0].get("name")
-    return top_tag.lower() if top_tag else None
+    @classmethod
+    def from_env(cls, cache_path: Optional[str] = "data/genre_cache.json") -> "GenreOptions":
+        src = os.getenv("GENRE_SOURCES")
+        return cls(sources=tuple(x.strip() for x in src.split(",")) if src else cls.sources,
+                   contact=os.getenv("GENRE_LOOKUP_CONTACT") or None, discogs_token=os.getenv("DISCOGS_TOKEN") or None,
+                   lastfm_key=os.getenv("LASTFM_API_KEY") or None, cache_path=cache_path)
 
 
-def _enrich_missing_genres_via_lastfm(
-    df: pd.DataFrame, artists_genre_map: dict, api_key: str, rate_limit_seconds: float = 0.2
-) -> None:
-    """Mutates artists_genre_map in place, filling in a genre (via Last.fm)
-    for any artist_id that's still missing after the Spotify-based lookups.
-    Caches by artist name so repeated artists cost one API call, not one
-    per track."""
-    missing = df[["artist_id", "artist_name"]].drop_duplicates()
-    missing = missing[~missing["artist_id"].isin(artists_genre_map.keys())]
-    if missing.empty:
-        return
-
-    name_cache: dict = {}
-    found, not_found = 0, 0
-    for row in missing.itertuples():
-        name = row.artist_name
-        if name not in name_cache:
-            name_cache[name] = _lastfm_top_genre(name, api_key)
-            time.sleep(rate_limit_seconds)  # be polite to Last.fm's free tier
-        genre = name_cache[name]
-        if genre:
-            artists_genre_map[row.artist_id] = [genre]
+def _spotify_single_artist_genres(sp, missing_ids: list, artists_genre_map: dict) -> None:
+    """GET /artists/{id}, one artist at a time. Used when the batch endpoint is blocked; stops at the first
+    refusal, since a 403 for one artist means the endpoint is blocked for all."""
+    found = 0
+    for aid in missing_ids:
+        if aid in artists_genre_map:
+            continue
+        try:
+            artist = sp.artist(aid) or {}
+        except Exception as exc:  # noqa: BLE001 - spotipy raises SpotifyException; any failure ends this stage
+            print(f"Single-artist lookup unavailable ({exc}); moving on to the free genre sources.")
+            break
+        if artist.get("genres"):
+            artists_genre_map[aid] = artist["genres"]
             found += 1
-        else:
-            not_found += 1
-
-    print(f"Last.fm genre enrichment: filled in {found} artist(s), {not_found} had no usable tag.")
+    if found:
+        print(f"Spotify single-artist lookup: genres for {found} artist(s).")
 
 
 def attach_genres_to_saved_tracks(
-    sp, saved_tracks_df: pd.DataFrame, artists_genre_map: dict, lastfm_api_key: Optional[str] = None
+    sp, saved_tracks_df: pd.DataFrame, artists_genre_map: dict, options: Optional[GenreOptions] = None
 ) -> pd.DataFrame:
-    """Add a `genres` column to saved tracks. Tries, in order:
-      1. artists_genre_map (pre-seeded from your top-artists pull - free)
-      2. Spotify's batch GET /artists (may be 403 in Development Mode as of
-         Spotify's 2026 changes - skipped automatically if so)
-      3. Last.fm's artist.getTopTags, if lastfm_api_key is provided (see
-         README.md for how to get a free key)
-      4. "unknown", if none of the above found anything
-
-    Each stage only runs for artists still missing after the previous one,
-    and a failure at any stage falls through to the next rather than
-    crashing the pipeline.
+    """Add a `genres` column to saved tracks. Tries, in order, only for artists still missing:
+      1. artists_genre_map (seeded from your top-artists pull - free)
+      2. Spotify's batch GET /artists (403 in Development Mode since 2026 - skipped if so)
+      3. Spotify's single-artist GET /artists/{id} (skipped at the first refusal)
+      4. Free and keyed sources in src/genres.py: MusicBrainz, Wikidata, Discogs, Last.fm
+      5. "unknown"
     """
     df = saved_tracks_df.copy()
+    options = options or GenreOptions.from_env()
     missing_ids = [aid for aid in df["artist_id"].dropna().unique() if aid not in artists_genre_map]
 
-    lookup_failed = False
+    batch_blocked = False
     for i in range(0, len(missing_ids), 50):
-        if lookup_failed:
-            break
-        batch = missing_ids[i : i + 50]
         try:
-            artists = sp.artists(batch).get("artists", [])
+            artists = sp.artists(missing_ids[i : i + 50]).get("artists", [])
         except Exception as exc:  # noqa: BLE001 - endpoint may be 403 in Dev Mode
-            print(
-                f"Warning: batch artist lookup unavailable ({exc}). "
-                "Falling back to Last.fm (if configured) or 'unknown'."
-            )
-            lookup_failed = True
+            print(f"Batch artist lookup unavailable ({exc}); trying single-artist lookups.")
+            batch_blocked = True
             break
         for artist in artists:
-            if artist and artist.get("id"):
-                artists_genre_map[artist["id"]] = artist.get("genres") or ["unknown"]
+            if artist and artist.get("id") and artist.get("genres"):
+                artists_genre_map[artist["id"]] = artist["genres"]
+    if batch_blocked:
+        _spotify_single_artist_genres(sp, missing_ids, artists_genre_map)
 
-    if lastfm_api_key:
-        _enrich_missing_genres_via_lastfm(df, artists_genre_map, lastfm_api_key)
+    still = df[~df["artist_id"].isin(artists_genre_map.keys())][["artist_id", "artist_name"]].drop_duplicates()
+    if not still.empty and options.sources:
+        names = still["artist_name"].dropna().unique().tolist()
+        print(f"Looking up genres for {len(names)} artist(s) via {', '.join(options.sources)} ...")
+        found, report = genres.lookup_genres(
+            names, options.sources, contact=options.contact, discogs_token=options.discogs_token,
+            lastfm_key=options.lastfm_key, cache=genres.GenreCache(options.cache_path))
+        for source, why in report["skipped"].items():
+            print(f"  skipped {source}: {why}")
+        for source, err in report["errors"].items():
+            print(f"  {source} stopped early: {err}")
+        print(f"  found: {report['found']}; from cache: {report['cached']}; still unknown: {report['not_found']}")
+        for row in still.itertuples():
+            if row.artist_name in found:
+                artists_genre_map[row.artist_id] = found[row.artist_name]
 
     df["genres"] = df["artist_id"].map(lambda aid: ",".join(artists_genre_map.get(aid, ["unknown"])))
     return df
@@ -265,7 +254,7 @@ def save_all(
     sp,
     data_dir: str = "data",
     max_tracks: Optional[int] = None,
-    lastfm_api_key: Optional[str] = None,
+    genre_options: Optional[GenreOptions] = None,
 ) -> dict:
     """Fetch everything this project needs and write it to CSVs in data_dir.
     Returns the DataFrames for immediate use as well. Each source is fetched
@@ -274,8 +263,7 @@ def save_all(
     with the expected columns.
 
     max_tracks: cap on saved tracks fetched (None = your whole library).
-    lastfm_api_key: optional, enables genre fallback via Last.fm for
-    artists Spotify's endpoints won't give genres for.
+    genre_options: where to look for genres Spotify won't provide (default: GenreOptions.from_env()).
     """
 
     def _safe(label, fn, empty_columns):
@@ -308,7 +296,7 @@ def save_all(
         genre_map = build_artist_genre_map(top_artists) if not top_artists.empty else {}
         try:
             saved_tracks = attach_genres_to_saved_tracks(
-                sp, saved_tracks, genre_map, lastfm_api_key=lastfm_api_key
+                sp, saved_tracks, genre_map, options=genre_options
             )
         except Exception as exc:  # noqa: BLE001 - keep pipeline alive on any genre-lookup failure
             print(f"Warning: genre attachment failed entirely ({exc}). Using 'unknown' for all genres.")
@@ -316,6 +304,7 @@ def save_all(
     else:
         saved_tracks["genres"] = []
 
+    os.makedirs(data_dir, exist_ok=True)
     top_artists.to_csv(f"{data_dir}/top_artists.csv", index=False)
     top_tracks.to_csv(f"{data_dir}/top_tracks.csv", index=False)
     saved_tracks.to_csv(f"{data_dir}/saved_tracks.csv", index=False)

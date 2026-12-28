@@ -31,8 +31,13 @@ metadata including genres, and playback endpoints.
   This project used it to backfill genres for saved tracks whose artist
   wasn't already in your top-artists pull. When it 403s,
   `attach_genres_to_saved_tracks` in `src/fetch_data.py` catches it and
-  falls back to Last.fm's `artist.getTopTags` (see README.md setup) rather
-  than crashing.
+  tries Spotify's single-artist endpoint, then free music databases
+  (MusicBrainz, Wikidata, Discogs) through `src/genres.py`, rather than
+  crashing. See "Genres" in README.md.
+- **Last.fm is no longer a free fallback.** As of December 1, 2026, creating
+  or using a Last.fm API key requires a paid subscription. The Last.fm
+  source is kept for anyone who already has a key but is optional. Wikidata
+  needs no key or setup, so genre lookups work without any credentials.
 - **No path to more access for an individual/student project.** Extended
   Quota Mode (the tier without these restrictions) has required a
   registered business with 250,000+ monthly active users since May 2025.

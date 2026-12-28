@@ -35,7 +35,7 @@ def get_spotify_client() -> spotipy.Spotify:
 
     client_id = os.getenv("SPOTIPY_CLIENT_ID")
     client_secret = os.getenv("SPOTIPY_CLIENT_SECRET")
-    redirect_uri = os.getenv("SPOTIPY_REDIRECT_URI", "http://127.0.0.1:8888/callback")
+    redirect_uri = os.getenv("SPOTIPY_REDIRECT_URI", "http://127.0.0.1:3000")
 
     if not client_id or not client_secret:
         raise RuntimeError(

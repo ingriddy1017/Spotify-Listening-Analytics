@@ -1,0 +1,72 @@
+/* Listening Analytics: dark "listening room" theme plus the accessibility layer.
+   Contrast on the #0b0b0b page: body text 17:1, muted text 8.3:1, accent 10.9:1, control borders 4.6:1. */
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap');
+
+:root {
+  --page: #0b0b0b; --surface: #191919; --raised: #222222; --ink: #efefef; --muted: #a8a8a8;
+  --accent: #2bd9b0; --blue: #338ced; --orange: #e76624; --line: rgba(255, 255, 255, .10);
+  --control: #7a7a7a; --radius: 18px;
+}
+
+.stApp, .stApp p, .stApp li, .stApp label, .stApp button, .stApp input, .stApp td, .stApp th {
+  font-family: 'Inter', 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+.stApp h1, .stApp h2, .stApp h3, .stat .value, .hero .big { font-family: 'Space Grotesk', 'Inter', sans-serif; }
+
+/* Clear Streamlit's fixed top bar (3.75rem) so the first heading is never hidden under it. */
+.block-container, [data-testid="stMainBlockContainer"] { padding-top: 4.75rem !important; max-width: 1180px; }
+[data-testid="stAppDeployButton"] { display: none; }
+
+/* ── hero ─────────────────────────────────────────────────────────────────────── */
+.hero { position: relative; padding: 2.6rem 2.4rem 2.2rem; border-radius: 28px; margin-bottom: 1.4rem;
+  background: radial-gradient(700px 300px at 90% -10%, rgba(43, 217, 176, .28), transparent 65%),
+              radial-gradient(600px 300px at 0% 120%, rgba(51, 140, 237, .25), transparent 60%), var(--surface);
+  border: 1px solid var(--line); overflow: hidden; }
+.hero .kicker { text-transform: uppercase; letter-spacing: .16em; font-size: .76rem; font-weight: 600; color: var(--accent); }
+.hero h1 { font-size: clamp(2.1rem, 5vw, 3.6rem) !important; line-height: 1.02 !important; margin: .5rem 0 .9rem !important;
+  padding: 0 !important; color: var(--ink) !important; letter-spacing: -.03em; font-weight: 700 !important; }
+.hero p { color: #d6d6d6; font-size: 1.05rem; line-height: 1.65; max-width: 48rem; margin: 0; }
+.hero h1 a, .hero [data-testid="stHeaderActionElements"] { display: none !important; }
+.bars { display: flex; gap: 5px; align-items: flex-end; height: 34px; margin-top: 1.4rem; }
+.bars span { width: 6px; border-radius: 3px; background: var(--accent); opacity: .85; }
+
+/* ── panels ───────────────────────────────────────────────────────────────────── */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .8rem; margin: .4rem 0 1.6rem; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem; }
+.stat .label { color: var(--muted); font-size: .84rem; font-weight: 500; }
+.stat .value { color: var(--ink); font-size: 1.9rem; font-weight: 700; line-height: 1.15; margin-top: .25rem; }
+.stat .note { color: var(--muted); font-size: .8rem; margin-top: .2rem; }
+.section-head { margin: 2.6rem 0 .4rem; }
+.section-head .num { color: var(--accent); font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: .9rem; letter-spacing: .1em; }
+.stApp h2.section { font-size: 1.75rem !important; font-weight: 700 !important; margin: .2rem 0 .3rem !important; padding: 0 !important; letter-spacing: -.02em; }
+.section-head p { color: var(--muted); max-width: 52rem; margin: 0; line-height: 1.6; }
+.takeaway { background: var(--raised); border-left: 4px solid var(--accent); border-radius: 12px; padding: .8rem 1rem; margin: .6rem 0 1rem; line-height: 1.6; }
+.stApp h2.chart-title { font-size: 1rem !important; font-weight: 600 !important; margin: .4rem 0 .2rem !important; padding: 0 !important; color: var(--ink) !important; }
+.stApp h2.chart-title a, .stApp h2.section a, .stApp h2 [data-testid="stHeaderActionElements"] { display: none !important; }
+[data-testid="stPlotlyChart"] { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .4rem; }
+[data-testid="stExpander"] details { border-radius: 14px; border-color: var(--line); }
+.footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .86rem; line-height: 1.6; }
+.stApp a { color: var(--accent); }
+
+/* ── accessibility layer ──────────────────────────────────────────────────────── */
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { color: var(--muted) !important; opacity: 1 !important; }
+[data-baseweb="select"] > div, [data-baseweb="input"], [data-testid="stNumberInput"] input,
+[data-testid="stFileUploaderDropzone"] { border-color: var(--control) !important; }
+.stApp a:focus-visible, .stApp button:focus-visible, .stApp summary:focus-visible, .stApp [role="tab"]:focus-visible,
+.stApp [role="slider"]:focus-visible, .stApp [role="radio"]:focus-visible,
+.stApp [tabindex]:not([tabindex="-1"]):focus-visible, .stApp input:focus-visible {
+  outline: 3px solid var(--accent) !important; outline-offset: 2px !important; border-radius: 6px; }
+[data-baseweb="select"]:focus-within > div { box-shadow: 0 0 0 3px var(--accent) !important; }
+.stApp main:focus-visible, .stApp [data-testid="stMain"]:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+[data-testid="stTooltipIcon"], [data-testid="stTooltipHoverTarget"] {
+  min-width: 24px; min-height: 24px; display: inline-flex; align-items: center; justify-content: center; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+[data-testid="stElementContainer"]:has(iframe[title="accessibility helper"]),
+[data-testid="stElementContainer"]:has(iframe[height="0"]), [data-testid="stElementContainer"]:has(iframe[height="1"]) { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+@media (max-width: 640px) {
+  .hero { padding: 1.8rem 1.3rem 1.6rem; border-radius: 22px; }
+  .stat .value { font-size: 1.6rem; }
+}

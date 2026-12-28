@@ -7,6 +7,9 @@
 
 # Data (real personal data should never be committed)
 data/*.csv
+data/sample/
+# genre lookup cache: it lists your artists
+data/genre_cache.json
 !data/.gitkeep
 
 # Python
@@ -19,5 +22,5 @@ venv/
 # OS
 .DS_Store
 
-# Streamlit
-.streamlit/
+# Streamlit (the theme in .streamlit/config.toml is committed; secrets never are)
+.streamlit/secrets.toml
