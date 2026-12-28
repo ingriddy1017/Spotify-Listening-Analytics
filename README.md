@@ -6,6 +6,9 @@ concentration and diversity metrics to your listening habits — the same
 techniques used to analyze portfolio concentration or market share, applied to
 a dataset anyone with a Spotify account can access.
 
+**Live app:** [spotify-listening-analytics-ddxutwci7bsbclapdpptuv.streamlit.app](https://spotify-listening-analytics-ddxutwci7bsbclapdpptuv.streamlit.app/). Try the demo listener, or upload your
+own Spotify data export.
+
 ## What it does
 
 - **Authenticates** with your personal Spotify account (OAuth, Development Mode)
@@ -124,6 +127,8 @@ python main.py --genre-sources none                   # no lookups; unknown genr
 Only artist names are sent to these services.
 
 ## Interactive app
+
+Use it online at [the live app](https://spotify-listening-analytics-ddxutwci7bsbclapdpptuv.streamlit.app/), or run it locally:
 
 ```bash
 pip install -r requirements.txt
