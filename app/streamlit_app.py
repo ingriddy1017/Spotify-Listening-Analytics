@@ -22,13 +22,18 @@ from src import analysis as an  # noqa: E402
 from src import genres as gl  # noqa: E402
 from src import history, sample  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).parent))
+import visuals  # noqa: E402
+
 st.set_page_config(page_title="Listening Analytics", page_icon=str(Path(__file__).with_name("blank_icon.png")),
                    layout="wide")
 
-# Palette (dark mode, validated): one hue for single series, blue/orange for pairs; ink and grid for chrome.
-AQUA, BLUE, ORANGE = "#00a888", "#338ced", "#e76624"
-INK, MUTED, GRID, AXIS, SURFACE = "#efefef", "#a8a8a8", "#303030", "#474747", "#191919"
-SEQUENTIAL = [[0, "#1d2530"], [.2, "#0f4a96"], [.45, "#1b64be"], [.7, "#338ced"], [.88, "#84b9f3"], [1, "#cce3fd"]]
+# Data palette (dark mode, validated on the #120f1c chart surface: lightness band, colour-blind separation and
+# 3:1 contrast all pass). Brighter neon is used only for decoration in style.css.
+CYAN, MAGENTA, VIOLET = "#1baec2", "#d006a7", "#955bfe"
+INK, MUTED, GRID, AXIS, SURFACE = "#f3f0ff", "#bdb6d9", "#2a2540", "#4a4366", "#120f1c"
+SEQUENTIAL = [[0, "#1d0043"], [.2, "#3e017f"], [.42, "#6704ca"], [.62, "#8c43fd"], [.8, "#ad8dfd"], [.92, "#d1c4fd"],
+              [1, "#ece8fe"]]                      # one violet hue, dark (quiet) to bright (busy)
 FONT = dict(family="Inter, Segoe UI, Helvetica, Arial, sans-serif", color=INK, size=13)
 TIMEZONES = ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "UTC",
              "Europe/London", "Europe/Berlin", "Asia/Seoul", "Asia/Tokyo", "Australia/Sydney"]
@@ -41,7 +46,7 @@ def inject_css() -> None:
 
 
 def section(num: str, title: str, intro: str) -> None:
-    st.markdown(f'<div class="section-head"><div class="num">{num}</div><h2 class="section">{html.escape(title)}</h2>'
+    st.markdown(f'<div class="section-head"><div class="num">Track {num}</div><h2 class="section">{html.escape(title)}</h2>'
                 f"<p>{intro}</p></div>", unsafe_allow_html=True)
 
 
@@ -58,13 +63,23 @@ def takeaway(text: str) -> None:
 
 def style(fig: go.Figure, height: int = 380, xtitle: str = "", ytitle: str = "") -> go.Figure:
     fig.update_layout(height=height, paper_bgcolor=SURFACE, plot_bgcolor=SURFACE, font=FONT,
-                      margin=dict(l=10, r=44, t=16, b=10), hoverlabel=dict(bgcolor="#2a2a2a", font=FONT),
+                      margin=dict(l=10, r=44, t=16, b=10), hoverlabel=dict(bgcolor="#1b1729", bordercolor=MUTED, font=FONT),
                       legend=dict(orientation="h", y=1.08, x=0, font=dict(color=MUTED)), showlegend=False)
     fig.update_xaxes(title=xtitle, gridcolor=GRID, linecolor=AXIS, zeroline=False, tickfont=dict(color=MUTED),
                      title_font=dict(color=MUTED))
     fig.update_yaxes(title=ytitle, gridcolor=GRID, linecolor=AXIS, zeroline=False, tickfont=dict(color=MUTED),
                      title_font=dict(color=MUTED))
     return fig
+
+
+def glow(fig: go.Figure, x, y, color: str) -> None:
+    """A soft neon halo: wide, faint copies of a line drawn underneath it (decoration; no hover, no legend)."""
+    for width, alpha in ((14, .08), (7, .16)):
+        r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+        halo = go.Scatter(x=x, y=y, mode="lines", line=dict(color=f"rgba({r},{g},{b},{alpha})", width=width),
+                          hoverinfo="skip", showlegend=False)
+        fig.add_trace(halo)
+        fig.data = (fig.data[-1],) + fig.data[:-1]     # draw it underneath the line
 
 
 def show(fig: go.Figure, title: str, data: pd.DataFrame, note: str = "", key: str = "") -> None:
@@ -222,16 +237,13 @@ def diversity(events: pd.DataFrame, by: str, freq: str, measure: str, sample_siz
 
 # ═══ page ═════════════════════════════════════════════════════════════════════════════════════════
 inject_css()
-heights = [12, 20, 30, 18, 26, 34, 22, 14, 28, 32, 16, 24, 30, 20, 12, 26, 34, 18, 22, 28]
-st.markdown(
-    '<header class="hero"><div class="kicker">Concentration · diversity · discovery</div>'
-    "<h1>How concentrated is your listening?</h1>"
-    "<p>Economists measure how concentrated a market is with the Herfindahl-Hirschman Index and how varied it is "
+st.markdown(visuals.hero(
+    "Concentration · diversity · discovery",
+    'How <span class="glow">concentrated</span> is your listening?',
+    "Economists measure how concentrated a market is with the Herfindahl-Hirschman Index and how varied it is "
     "with Shannon diversity. Applied to music, they show how much of your listening goes to a few artists, whether "
     "your taste is widening or narrowing, how often you go looking for something new, and when in the week you "
-    "listen.</p>"
-    f'<div class="bars" aria-hidden="true">{"".join(f"<span style=height:{h}px></span>" for h in heights)}</div>'
-    "</header>", unsafe_allow_html=True)
+    "listen."), unsafe_allow_html=True)
 
 source = st.segmented_control("Whose listening?", ["Demo listener", "Your Spotify data"], default="Demo listener",
                               key="source", help="The demo listener is synthetic: three years of made-up plays.")
@@ -345,8 +357,9 @@ else:
         fig.add_trace(go.Scatter(x=[0, 100], y=[0, 100], mode="lines", line=dict(color=MUTED, width=1.5, dash="dash"),
                                  name="Perfect equality", hoverinfo="skip"))
         fig.add_trace(go.Scatter(x=lc["share_of_artists"] * 100, y=lc["share_of_listening"] * 100, mode="lines",
-                                 line=dict(color=AQUA, width=3), fill="tonexty", fillcolor="rgba(0,168,136,.12)",
+                                 line=dict(color=CYAN, width=3), fill="tonexty", fillcolor="rgba(27,174,194,.14)",
                                  name="You", hovertemplate=f"Bottom %{{x:.0f}}% of {dim.lower()}: %{{y:.0f}}% of {unit}<extra></extra>"))
+        glow(fig, lc["share_of_artists"] * 100, lc["share_of_listening"] * 100, CYAN)
         fig.add_annotation(x=38, y=47, text="Perfect equality", showarrow=False, font=dict(color=MUTED), textangle=-38)
         style(fig, 380, f"Share of {dim.lower()} (least played first, %)", f"Share of {unit} (%)")
         fig.update_xaxes(range=[0, 100]); fig.update_yaxes(range=[0, 100])
@@ -357,7 +370,7 @@ else:
              note=f"Gini {g:.2f} (0 = every one equal, 1 = one takes everything).", key="lorenz")
     with right:
         top = shares.head(top_n)[::-1]
-        fig = go.Figure(go.Bar(x=top.values * 100, y=top.index, orientation="h", marker=dict(color=AQUA, cornerradius=4),
+        fig = go.Figure(go.Bar(x=top.values * 100, y=top.index, orientation="h", marker=dict(color=CYAN, cornerradius=4),
                                text=[f"{v:.1%}" for v in top.values], textposition="outside", textfont=dict(color=INK),
                                hovertemplate="%{y}: %{x:.1f}%<extra></extra>", cliponaxis=False))
         style(fig, max(380, 26 * len(top) + 60), f"Share of {unit} (%)")
@@ -396,12 +409,13 @@ else:
     fig = go.Figure()
     if not raw:
         fig.add_trace(go.Scatter(x=list(div["period"]) + list(div["period"][::-1]), y=list(div["high"]) + list(div["low"][::-1]),
-                                 fill="toself", fillcolor="rgba(51,140,237,.18)", line=dict(width=0), hoverinfo="skip",
+                                 fill="toself", fillcolor="rgba(149,91,254,.20)", line=dict(width=0), hoverinfo="skip",
                                  name="Middle 80% of draws"))
-    fig.add_trace(go.Scatter(x=div["period"], y=div["value"], mode="lines+markers", line=dict(color=BLUE, width=2.5),
-                             marker=dict(size=7, color=BLUE, line=dict(color=SURFACE, width=2)), name=label,
+    fig.add_trace(go.Scatter(x=div["period"], y=div["value"], mode="lines+markers", line=dict(color=VIOLET, width=2.5),
+                             marker=dict(size=8, color=VIOLET, line=dict(color=SURFACE, width=2)), name=label,
                              customdata=div["events"],
                              hovertemplate="%{x|%b %Y}: %{y:.2f}<br>%{customdata:,} " + nouns + "<extra></extra>"))
+    glow(fig, div["period"], div["value"], VIOLET)
     style(fig, 380, "", label)
     show(fig, f"{label}, {'per month' if freq == 'M' else 'per quarter'}",
          div.assign(period=div["period"].dt.strftime("%Y-%m")).round(3).rename(
@@ -420,7 +434,7 @@ section("03", "Discovery or comfort?",
         f"The bars show what share of each month's {nouns} went to artists discovered that month.")
 disc = an.discovery(ev)
 shown = disc.iloc[1:] if len(disc) > 1 else disc      # the first month is 100% "new" by construction
-fig = go.Figure(go.Bar(x=shown["period"], y=shown["share_new"] * 100, marker=dict(color=ORANGE, cornerradius=3),
+fig = go.Figure(go.Bar(x=shown["period"], y=shown["share_new"] * 100, marker=dict(color=MAGENTA, cornerradius=3),
                        customdata=shown["new_artists"],
                        hovertemplate="%{x|%b %Y}: %{y:.0f}% to new artists<br>%{customdata} new artists<extra></extra>"))
 style(fig, 340, "", f"Share of {nouns} to new artists (%)")
@@ -436,8 +450,10 @@ if plays and events["skipped"].notna().any():
     sk = an.skip_rate(in_period)
     if not sk.empty:
         fig = go.Figure(go.Scatter(x=sk["period"], y=sk["skip_rate"] * 100, mode="lines+markers",
-                                   line=dict(color=AQUA, width=2.5), marker=dict(size=6, symbol="diamond"),
+                                   line=dict(color=CYAN, width=2.5),
+                                   marker=dict(size=8, symbol="diamond", color=CYAN, line=dict(color=SURFACE, width=2)),
                                    hovertemplate="%{x|%b %Y}: %{y:.1f}% skipped<extra></extra>"))
+        glow(fig, sk["period"], sk["skip_rate"] * 100, CYAN)
         style(fig, 300, "", "Plays skipped (%)")
         show(fig, "How often you skipped", sk.assign(period=sk["period"].dt.strftime("%Y-%m"),
                                                     skip_rate=(sk["skip_rate"] * 100).round(1))
@@ -484,7 +500,7 @@ pick = st.selectbox("Look at one artist", tab["artist_name"].tolist(), key="arti
 one = ev[ev["artist_name"] == pick]
 m = one.assign(month=pd.to_datetime(one["ts"], utc=True).dt.tz_localize(None).dt.to_period("M").dt.to_timestamp()) \
     .groupby("month").size().reindex(pd.period_range(lo, hi, freq="M").to_timestamp(), fill_value=0)
-fig = go.Figure(go.Bar(x=m.index, y=m.values, marker=dict(color=AQUA, cornerradius=3),
+fig = go.Figure(go.Bar(x=m.index, y=m.values, marker=dict(color=CYAN, cornerradius=3),
                        hovertemplate="%{x|%b %Y}: %{y} " + nouns + "<extra></extra>"))
 style(fig, 280, "", nouns.capitalize())
 row = tab.set_index("artist_name").loc[pick]

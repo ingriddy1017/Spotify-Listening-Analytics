@@ -44,7 +44,8 @@ spotify-listening-analytics/
 ├── generate_sample_data.py    # creates synthetic pipeline CSVs in data/sample/ (no API needed)
 ├── app/
 │   ├── streamlit_app.py        # interactive dashboard
-│   └── style.css               # its dark theme and accessibility layer
+│   ├── visuals.py              # generated header artwork (orb, ribbon wave, LED equalizer)
+│   └── style.css               # its neon dark theme and accessibility layer
 ├── src/
 │   ├── auth.py                 # Spotify OAuth client
 │   ├── fetch_data.py           # API calls -> pandas DataFrames -> CSV
@@ -157,7 +158,8 @@ used for that lookup only and never stored. To turn on MusicBrainz for everyone 
 `GENRE_LOOKUP_CONTACT` to the app's Streamlit secrets (`.streamlit/secrets.toml` locally, which is
 gitignored). Lookups are cached in server memory and hold genre data only, never anyone's plays.
 
-Every chart has a text heading and a "Show the numbers" table. All controls work by keyboard. Colours meet
+Every chart has a text heading and a "Show the numbers" table. All controls work by keyboard. Animations stop when
+your system asks for reduced motion, and decoration hides in Windows high-contrast mode. Colours meet
 WCAG AA contrast on the dark theme, and an automated axe scan reports no violations.
 
 ## Example output
