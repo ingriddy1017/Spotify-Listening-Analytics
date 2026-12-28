@@ -24,3 +24,7 @@ venv/
 
 # Streamlit (the theme in .streamlit/config.toml is committed; secrets never are)
 .streamlit/secrets.toml
+
+# Licensed font files (see app/static/fonts/README.md)
+app/static/fonts/*
+!app/static/fonts/README.md

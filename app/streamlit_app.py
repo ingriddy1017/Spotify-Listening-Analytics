@@ -34,15 +34,42 @@ CYAN, MAGENTA, VIOLET = "#1baec2", "#d006a7", "#955bfe"
 INK, MUTED, GRID, AXIS, SURFACE = "#f3f0ff", "#bdb6d9", "#2a2540", "#4a4366", "#120f1c"
 SEQUENTIAL = [[0, "#1d0043"], [.2, "#3e017f"], [.42, "#6704ca"], [.62, "#8c43fd"], [.8, "#ad8dfd"], [.92, "#d1c4fd"],
               [1, "#ece8fe"]]                      # one violet hue, dark (quiet) to bright (busy)
-FONT = dict(family="Inter, Segoe UI, Helvetica, Arial, sans-serif", color=INK, size=13)
+FONT = dict(family="Quicking, Sora, Segoe UI, Helvetica, Arial, sans-serif", color=INK, size=13)
 TIMEZONES = ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "UTC",
              "Europe/London", "Europe/Berlin", "Asia/Seoul", "Asia/Tokyo", "Australia/Sydney"]
 
 
 # ── helpers ──────────────────────────────────────────────────────────────────────────────────────
+LICENSED_FONTS = {"sd-dystopian": "SD Dystopian", "aquire": "Aquire", "technix": "Technix", "quicking": "Quicking"}
+FONT_FORMATS = {".woff2": "woff2", ".woff": "woff", ".otf": "opentype", ".ttf": "truetype"}
+# Quicking's and Aquire's comma looks like a period ("1,800" reads as "1.800") and Quicking's "=" like "-", so they
+# are used for letters and digits only; punctuation comes from the look-alike font next in the stack.
+LETTERS_AND_DIGITS = "U+0020, U+0030-0039, U+0041-005A, U+0061-007A, U+00C0-024F"
+UNICODE_RANGE = {"quicking": LETTERS_AND_DIGITS, "aquire": LETTERS_AND_DIGITS}
+
+
+def licensed_font_faces() -> str:
+    """@font-face rules for licensed font files placed in app/static/fonts/ (gitignored; see the README there).
+    A file can be <name>.otf (regular), <name>-light.otf or <name>-bold.otf. Missing files are skipped, so the free
+    look-alikes in style.css are used instead, and characters a font lacks also fall back to the look-alike."""
+    folder = Path(__file__).parent / "static" / "fonts"
+    rules = []
+    for stem, family in LICENSED_FONTS.items():
+        for suffix, weight in (("-light", 300), ("", 400), ("-bold", 700)):
+            for ext, fmt in FONT_FORMATS.items():
+                if (folder / f"{stem}{suffix}{ext}").exists():
+                    limit = f"unicode-range: {UNICODE_RANGE[stem]}; " if stem in UNICODE_RANGE else ""
+                    rules.append(f"@font-face {{ font-family: '{family}'; font-weight: {weight}; "
+                                 f"src: url('app/static/fonts/{stem}{suffix}{ext}') format('{fmt}'); "
+                                 f"{limit}font-display: swap; }}")
+                    break
+    return "\n".join(rules)
+
+
 def inject_css() -> None:
-    st.markdown(f"<style>{(Path(__file__).with_name('style.css')).read_text(encoding='utf-8')}</style>",
-                unsafe_allow_html=True)
+    css = (Path(__file__).with_name("style.css")).read_text(encoding="utf-8")
+    # @font-face goes after the stylesheet: an @import that follows any other rule is ignored.
+    st.markdown(f"<style>{css}\n{licensed_font_faces()}</style>", unsafe_allow_html=True)
 
 
 def section(num: str, title: str, intro: str) -> None:

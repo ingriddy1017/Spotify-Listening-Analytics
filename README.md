@@ -45,6 +45,7 @@ spotify-listening-analytics/
 ├── app/
 │   ├── streamlit_app.py        # interactive dashboard
 │   ├── visuals.py              # generated header artwork (orb, ribbon wave, LED equalizer)
+│   ├── static/fonts/           # optional licensed fonts (see the README inside; files are gitignored)
 │   └── style.css               # its neon dark theme and accessibility layer
 ├── src/
 │   ├── auth.py                 # Spotify OAuth client

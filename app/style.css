@@ -1,12 +1,22 @@
 /* Listening Analytics: neon "late-night studio" theme plus the accessibility layer.
    Contrast on the #07060c page: body text 18:1, muted text 10.4:1, pink accent 7.1:1, cyan 13.3:1,
    control borders 4.7:1. Decoration (glows, grain, artwork) is aria-hidden and never carries meaning. */
-@import url('https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap');
+/* Type roles. Each stack starts with the licensed font (used only if its file is in app/static/fonts/, see the
+   README there), then a free, open-licensed look-alike from Google Fonts.
+     --f-title     big titles           SD Dystopian -> Tektur
+     --f-sub       subheadings, numbers Aquire       -> Orbitron
+     --f-label     subtitles, labels    Technix      -> Michroma
+     --f-text      the smallest words   Quicking     -> Sora (readable at small sizes) */
+@import url('https://fonts.googleapis.com/css2?family=Tektur:wdth,wght@100,600;100,800&family=Orbitron:wght@500;700&family=Michroma&family=Sora:wght@400;500;600&display=swap');
 
 :root {
   --page: #07060c; --surface: #120f1c; --raised: #1b1729; --ink: #f3f0ff; --muted: #bdb6d9;
   --pink: #ff4fd8; --violet: #a98bff; --cyan: #2ee6ff; --line: rgba(190, 170, 255, .14);
   --control: #7d74a3; --radius: 20px;
+  --f-title: 'SD Dystopian', 'Tektur', 'Segoe UI', sans-serif;
+  --f-sub: 'Aquire', 'Orbitron', 'Segoe UI', sans-serif;
+  --f-label: 'Technix', 'Michroma', 'Segoe UI', sans-serif;
+  --f-text: 'Quicking', 'Sora', 'Segoe UI', Helvetica, Arial, sans-serif;
   --neon: linear-gradient(90deg, var(--cyan), var(--violet) 50%, var(--pink));
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
@@ -20,10 +30,14 @@
   background-image: var(--grain); opacity: .07; mix-blend-mode: overlay; }
 [data-testid="stHeader"] { background: rgba(7, 6, 12, .72) !important; backdrop-filter: blur(10px); }
 
-.stApp, .stApp p, .stApp li, .stApp label, .stApp button, .stApp input, .stApp td, .stApp th {
-  font-family: 'Inter', 'Segoe UI', Helvetica, Arial, sans-serif; }
-.stApp h1, .stApp h2, .stApp h3, .stat .value { font-family: 'Unbounded', 'Inter', sans-serif; }
-.kicker, .section-head .num, .stat .label, .footer { font-family: 'JetBrains Mono', Consolas, monospace; }
+.stApp, .stApp p, .stApp li, .stApp label, .stApp button, .stApp input, .stApp td, .stApp th, .stApp textarea,
+[data-testid="stMarkdownContainer"], .takeaway, .stat .note {
+  font-family: var(--f-text); }
+.stApp h1, .stApp h2.section { font-family: var(--f-title); font-synthesis: none; }
+.stApp h2.chart-title, .stApp h3, .stat .value, .takeaway strong { font-family: var(--f-sub); }
+.kicker, .section-head .num, .stat .label, .footer, [data-testid="stExpander"] summary p,
+[data-testid="stWidgetLabel"] p { font-family: var(--f-label); }
+[data-testid="stWidgetLabel"] p { font-size: .72rem !important; letter-spacing: .01em; }
 
 /* Clear Streamlit's fixed top bar (3.75rem) so the first heading is never hidden under it. */
 .block-container, [data-testid="stMainBlockContainer"] { padding-top: 4.75rem !important; max-width: 1180px; }
@@ -37,7 +51,7 @@
   border: 1px solid var(--line); box-shadow: 0 30px 80px -40px rgba(255, 79, 216, .35); }
 .hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background-image: var(--grain); opacity: .16;
   mix-blend-mode: overlay; pointer-events: none; }
-.hero .kicker { text-transform: uppercase; letter-spacing: .22em; font-size: .74rem; font-weight: 700; color: var(--cyan); }
+.hero .kicker { text-transform: uppercase; letter-spacing: .12em; font-size: .7rem; font-weight: 700; color: var(--cyan); }
 .hero h1 { font-size: clamp(1.9rem, 4.2vw, 3.05rem) !important; line-height: 1.05 !important; margin: .7rem 0 1rem !important;
   padding: 0 !important; color: var(--ink) !important; letter-spacing: -.02em; font-weight: 700 !important; }
 .hero h1 .glow { background: var(--neon); -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -78,8 +92,8 @@
               linear-gradient(140deg, rgba(46, 230, 255, .55), rgba(169, 139, 255, .25) 45%, rgba(255, 79, 216, .55)) border-box;
   border: 1px solid transparent; transition: box-shadow .25s, transform .25s; }
 .stat:hover { box-shadow: 0 0 0 1px rgba(255, 79, 216, .25), 0 12px 40px -12px rgba(255, 79, 216, .45); transform: translateY(-2px); }
-.stat .label { color: var(--muted); font-size: .72rem; font-weight: 500; text-transform: uppercase; letter-spacing: .1em; }
-.stat .value { color: var(--ink); font-size: 1.75rem; font-weight: 700; line-height: 1.15; margin-top: .4rem;
+.stat .label { color: var(--muted); font-size: .64rem; font-weight: 500; text-transform: uppercase; letter-spacing: .03em; line-height: 1.5; }
+.stat .value { color: var(--ink); font-size: 1.75rem; font-weight: 500; line-height: 1.15; margin-top: .4rem;
   text-shadow: 0 0 22px rgba(169, 139, 255, .45); }
 .stat .note { color: var(--muted); font-size: .8rem; margin-top: .3rem; }
 
@@ -96,7 +110,7 @@
   line-height: 1.65; overflow: hidden; }
 .takeaway::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
   background: linear-gradient(var(--cyan), var(--violet), var(--pink)); box-shadow: 0 0 14px var(--pink); }
-.takeaway strong { color: #fff; }
+.takeaway strong { color: #fff; font-weight: 500; }
 .stApp h2.chart-title { font-size: .95rem !important; font-weight: 500 !important; margin: .5rem 0 .3rem !important;
   padding: 0 !important; color: var(--ink) !important; letter-spacing: 0; }
 .stApp h2.chart-title a, .stApp h2.section a, .stApp h2 [data-testid="stHeaderActionElements"] { display: none !important; }
