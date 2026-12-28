@@ -43,6 +43,7 @@ def make_top_artists(n=50) -> pd.DataFrame:
             "artist_id": f"synthetic_artist_{ARTIST_POOL.index(a)}",
             "artist_name": a,
             "genres": ARTIST_GENRE[a],
+            "time_range": "medium_term",
         }
         for i, a in enumerate(chosen)
     ]
@@ -107,7 +108,7 @@ def make_playlists(n=8) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def main(data_dir="data"):
+def main(data_dir="data/sample"):
     os.makedirs(data_dir, exist_ok=True)
     make_top_artists().to_csv(f"{data_dir}/top_artists.csv", index=False)
     make_top_tracks().to_csv(f"{data_dir}/top_tracks.csv", index=False)
